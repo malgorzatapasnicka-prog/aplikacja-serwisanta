@@ -33,23 +33,7 @@ import { protokolyZDokumentu, scalProtokoly } from "@/lib/klientDokument";
 import { brakSieci, odczytDokumentu, odczytZapytania, zapiszBezCzekania } from "@/lib/zapisOffline";
 import { AddProtocolForm } from "@/components/AddProtocolForm";
 import { RozliczenieProtokolu } from "@/components/RozliczenieProtokolu";
-import type { KwotyProtokolu } from "@/lib/rozliczenie";
-
-type Protokol = KwotyProtokolu & {
-  id: string;
-  nazwaRaportu: string;
-  czynnosci: string;
-  status?: string;
-  typKotla?: string;
-  mocNominalna?: string;
-  sterownik?: string;
-  numerSeryjny?: string;
-  grzanie?: string;
-  maksymalnaTemperaturaZasilania?: string;
-  zdjecia?: string[];
-  dataWypelnienia: string;
-  numerProtokolu?: string;
-};
+import type { Protokol } from "@/types/protokol";
 
 type KlientDokument = {
   id: string;
@@ -159,6 +143,7 @@ export function ClientList({ opisPustej }: { opisPustej?: string }) {
 
   // Stan modala protokołu oraz pobierania PDF
   const [protokolKlient, setProtokolKlient] = useState<KlientDokument | null>(null);
+  const [protokolDoEdycji, setProtokolDoEdycji] = useState<Protokol | null>(null);
   const [protokolyZPodkolekcji, setProtokolyZPodkolekcji] = useState<Record<string, Protokol[]>>({});
   const [pobieramPdfId, setPobieramPdfId] = useState<string | null>(null);
   const [wysylamEmailId, setWysylamEmailId] = useState<string | null>(null);
@@ -895,7 +880,10 @@ export function ClientList({ opisPustej }: { opisPustej?: string }) {
                 <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                   <button
                     type="button"
-                    onClick={() => setProtokolKlient(klient)}
+                    onClick={() => {
+                      setProtokolDoEdycji(null);
+                      setProtokolKlient(klient);
+                    }}
                     className="btn btn-primary"
                   >
                     <ClipboardList className="h-4 w-4" aria-hidden />
@@ -1000,6 +988,17 @@ export function ClientList({ opisPustej }: { opisPustej?: string }) {
                           </button>
                           <button
                             type="button"
+                            onClick={() => {
+                              setProtokolDoEdycji(protokol);
+                              setProtokolKlient(klient);
+                            }}
+                            className="btn btn-outline btn-sm"
+                          >
+                            <Pencil className="h-4 w-4 text-slate-400" aria-hidden />
+                            Edytuj
+                          </button>
+                          <button
+                            type="button"
                             disabled={wysylamEmailId === protokol.id}
                             onClick={() =>
                               handleWyslijEmail(klient, protokol.id)
@@ -1055,7 +1054,11 @@ export function ClientList({ opisPustej }: { opisPustej?: string }) {
           numeryProtokolow={klienci.flatMap((klient) =>
             protokolyKlienta(klient).map((protokol) => protokol.numerProtokolu ?? ""),
           )}
-          onClose={() => setProtokolKlient(null)}
+          protokol={protokolDoEdycji ?? undefined}
+          onClose={() => {
+            setProtokolKlient(null);
+            setProtokolDoEdycji(null);
+          }}
         />
       )}
     </div>

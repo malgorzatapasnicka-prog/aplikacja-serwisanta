@@ -14,9 +14,11 @@ import {
   ETYKIETY_CZYNNOSCI,
   RODZAJE_GAZU,
   pustaChecklista,
+  stanCzynnosci,
   type ChecklistaProtokolu,
   type CzynnoscProtokolu,
   type KluczChecklisty,
+  type Protokol,
   type StanChecklisty,
   type StanCzynnosci,
   type WynikKontroli,
@@ -29,6 +31,8 @@ type AddProtocolFormProps = {
   numeryKotlow?: string[];
   nazwaKotla?: string;
   numeryProtokolow?: string[];
+  /** Gotowy protokół. Zapis nadpisuje ten sam dokument. */
+  protokol?: Protokol;
   onClose: () => void;
 };
 
@@ -142,6 +146,110 @@ function numeryDoWyboru(numery: string[], zapisany: string) {
 
 const klasaPola =
   "field mt-1.5";
+
+function kwotaNaFormularz(wartosc: number | undefined) {
+  return wartosc === undefined ? "" : String(wartosc).replace(".", ",");
+}
+
+function formularzZProtokolu(
+  protokol: Protokol | undefined,
+  nazwaKotla: string,
+  numerKotla: string,
+  numeryKotlow: string[],
+): FormularzProtokolu {
+  const checklista = pustaChecklista();
+  if (!protokol) {
+    return {
+      nazwaRaportu: "",
+      dataPrzegladu: dzis(),
+      czynnosci: "przeglad",
+      modelKotla: nazwaKotla,
+      numerKotla: numerKotla || (numeryKotlow[0] ?? ""),
+      mocNominalna: "",
+      sterownik: "",
+      zadanaTemperaturaGrzania: "",
+      maksymalnaTemperaturaZasilania: "",
+      status: "",
+      wynikSzczelnosci: "",
+      cisnienieCO: "",
+      cisnienieCONieDotyczy: false,
+      wynikLancucha: "",
+      cisnienieNaczynia: "",
+      cisnienieNaczyniaNieDotyczy: false,
+      czyszczenieWymiennika: "",
+      czyszczeniePalnika: "",
+      sprawdzenieSyfonu: "",
+      inneCzynnosci: "",
+      inneNieDotyczy: false,
+      dataKolejnegoPrzegladu: "",
+      kolejnyPrzegladNieDotyczy: false,
+      uwagi: "",
+      modelUrzadzenia: "",
+      numerFabryczny: "",
+      rodzajGazu: "",
+      opisUslugi: "",
+      uslugaNetto: "",
+      uslugaBrutto: "",
+      dojazdNetto: "",
+      dojazdBrutto: "",
+      materialyNetto: "",
+      materialyBrutto: "",
+      cisnienieGazuStatyczne: "",
+      cisnienieWodyGrzewczej: "",
+      cisnienieWstepneNaczynia: "",
+      checklista,
+      wyborOswiadczenia: "",
+    };
+  }
+
+  for (const [klucz, stan] of Object.entries(protokol.checklista ?? {})) {
+    if (klucz in checklista && stan) {
+      checklista[klucz as KluczChecklisty] = stan;
+    }
+  }
+
+  return {
+    nazwaRaportu: protokol.nazwaRaportu,
+    dataPrzegladu: protokol.dataWypelnienia || dzis(),
+    czynnosci: protokol.czynnosci,
+    modelKotla: protokol.modelKotla || protokol.typKotla || nazwaKotla,
+    numerKotla: protokol.numerKotla || protokol.numerSeryjny || numerKotla,
+    mocNominalna: protokol.mocNominalna,
+    sterownik: protokol.sterownik,
+    zadanaTemperaturaGrzania: protokol.zadanaTemperaturaGrzania || protokol.grzanie,
+    maksymalnaTemperaturaZasilania: protokol.maksymalnaTemperaturaZasilania,
+    status: protokol.status,
+    wynikSzczelnosci: protokol.wynikSzczelnosci || "",
+    cisnienieCO: protokol.cisnienieCO || "",
+    cisnienieCONieDotyczy: Boolean(protokol.cisnienieCONieDotyczy),
+    wynikLancucha: protokol.wynikLancucha || "",
+    cisnienieNaczynia: protokol.cisnienieNaczynia || "",
+    cisnienieNaczyniaNieDotyczy: Boolean(protokol.cisnienieNaczyniaNieDotyczy),
+    czyszczenieWymiennika: stanCzynnosci(protokol.czyszczenieWymiennika),
+    czyszczeniePalnika: stanCzynnosci(protokol.czyszczeniePalnika),
+    sprawdzenieSyfonu: stanCzynnosci(protokol.sprawdzenieSyfonu),
+    inneCzynnosci: protokol.inneCzynnosci || "",
+    inneNieDotyczy: Boolean(protokol.inneNieDotyczy),
+    dataKolejnegoPrzegladu: protokol.dataKolejnegoPrzegladu || "",
+    kolejnyPrzegladNieDotyczy: Boolean(protokol.kolejnyPrzegladNieDotyczy),
+    uwagi: protokol.uwagi || "",
+    modelUrzadzenia: protokol.modelUrzadzenia || "",
+    numerFabryczny: protokol.numerFabryczny || "",
+    rodzajGazu: protokol.rodzajGazu || "",
+    opisUslugi: protokol.opisUslugi || "",
+    uslugaNetto: kwotaNaFormularz(protokol.uslugaNetto),
+    uslugaBrutto: kwotaNaFormularz(protokol.uslugaBrutto),
+    dojazdNetto: kwotaNaFormularz(protokol.dojazdNetto),
+    dojazdBrutto: kwotaNaFormularz(protokol.dojazdBrutto),
+    materialyNetto: kwotaNaFormularz(protokol.materialyNetto),
+    materialyBrutto: kwotaNaFormularz(protokol.materialyBrutto),
+    cisnienieGazuStatyczne: protokol.cisnienieGazuStatyczne || "",
+    cisnienieWodyGrzewczej: protokol.cisnienieWodyGrzewczej || "",
+    cisnienieWstepneNaczynia: protokol.cisnienieWstepneNaczynia || "",
+    checklista,
+    wyborOswiadczenia: protokol.powierzchniaDo300 ? "300" : protokol.powierzchniaDo150 ? "150" : "",
+  };
+}
 
 function dzis() {
   const teraz = new Date();
@@ -386,68 +494,40 @@ export function AddProtocolForm({
   numeryKotlow = [],
   nazwaKotla = "",
   numeryProtokolow = [],
+  protokol,
   onClose,
 }: AddProtocolFormProps) {
+  const edycja = Boolean(protokol?.id);
   const kotlyKlienta = numeryDoWyboru(numeryKotlow, numerKotla);
   const [numerRecznie, setNumerRecznie] = useState(
     () => Boolean(numerKotla.trim()) && !numeryKotlow.map((numer) => numer.trim()).includes(numerKotla.trim()),
   );
-  const [formularz, setFormularz] = useState<FormularzProtokolu>({
-    nazwaRaportu: "",
-    dataPrzegladu: dzis(),
-    czynnosci: "przeglad",
-    modelKotla: nazwaKotla,
-    numerKotla: numerKotla || (numeryKotlow[0] ?? ""),
-    mocNominalna: "",
-    sterownik: "",
-    zadanaTemperaturaGrzania: "",
-    maksymalnaTemperaturaZasilania: "",
-    status: "",
-    wynikSzczelnosci: "",
-    cisnienieCO: "",
-    cisnienieCONieDotyczy: false,
-    wynikLancucha: "",
-    cisnienieNaczynia: "",
-    cisnienieNaczyniaNieDotyczy: false,
-    czyszczenieWymiennika: "",
-    czyszczeniePalnika: "",
-    sprawdzenieSyfonu: "",
-    inneCzynnosci: "",
-    inneNieDotyczy: false,
-    dataKolejnegoPrzegladu: "",
-    kolejnyPrzegladNieDotyczy: false,
-    uwagi: "",
-    modelUrzadzenia: "",
-    numerFabryczny: "",
-    rodzajGazu: "",
-    opisUslugi: "",
-    uslugaNetto: "",
-    uslugaBrutto: "",
-    dojazdNetto: "",
-    dojazdBrutto: "",
-    materialyNetto: "",
-    materialyBrutto: "",
-    cisnienieGazuStatyczne: "",
-    cisnienieWodyGrzewczej: "",
-    cisnienieWstepneNaczynia: "",
-    checklista: pustaChecklista(),
-    wyborOswiadczenia: "",
-  });
+  const [formularz, setFormularz] = useState<FormularzProtokolu>(() =>
+    formularzZProtokolu(protokol, nazwaKotla, numerKotla, numeryKotlow),
+  );
   const [zakladka, setZakladka] = useState<Zakladka>("protokol");
-  const [wlasnyGaz, setWlasnyGaz] = useState(false);
+  const [wlasnyGaz, setWlasnyGaz] = useState(() => {
+    const gaz = protokol?.rodzajGazu?.trim() ?? "";
+    return Boolean(gaz) && !(RODZAJE_GAZU as readonly string[]).includes(gaz);
+  });
 
-  const [zdjecia, setZdjecia] = useState<ZdjecieFormularza[]>([]);
-  const [zalacznikPdf, setZalacznikPdf] = useState("");
-  const [nazwaZalacznika, setNazwaZalacznika] = useState("");
-  const [podpisKlienta, setPodpisKlienta] = useState("");
-  const [podpisSerwisanta, setPodpisSerwisanta] = useState("");
+  const [zdjecia, setZdjecia] = useState<ZdjecieFormularza[]>(() =>
+    (protokol?.zdjecia ?? []).map((src, indeks) => ({ src, podpis: protokol?.podpisyZdjec?.[indeks] ?? "" })),
+  );
+  const [zalacznikPdf, setZalacznikPdf] = useState(protokol?.zalacznikPdf ?? "");
+  const [nazwaZalacznika, setNazwaZalacznika] = useState(protokol?.maZalacznikPdf ? "Dotychczasowy załącznik PDF" : "");
+  const [podpisKlienta, setPodpisKlienta] = useState(protokol?.podpisKlienta ?? "");
+  const [podpisSerwisanta, setPodpisSerwisanta] = useState(protokol?.podpisSerwisanta ?? "");
   const [przetwarzamZdjecie, setPrzetwarzamZdjecie] = useState(false);
   const [zapisuje, setZapisuje] = useState(false);
   const [blad, setBlad] = useState("");
   const [brakSieci, setBrakSieci] = useState(false);
   const [kopiaZapisana, setKopiaZapisana] = useState(false);
   const [zapisanoWAplikacji, setZapisanoWAplikacji] = useState(false);
-  const numerProtokolu = nastepnyNumerProtokolu(formularz.dataPrzegladu, numeryProtokolow);
+  const numerProtokolu =
+    edycja && protokol?.numerProtokolu
+      ? protokol.numerProtokolu
+      : nastepnyNumerProtokolu(formularz.dataPrzegladu, numeryProtokolow);
 
   useEffect(() => {
     const aktualizuj = () => setBrakSieci(navigator.onLine === false);
@@ -587,13 +667,15 @@ export function AddProtocolForm({
     const model = formularz.modelKotla.trim();
     const numer = formularz.numerKotla.trim();
     const temperatura = formularz.zadanaTemperaturaGrzania.trim();
-    const protokolId = crypto.randomUUID();
+    const protokolId = protokol?.id ?? crypto.randomUUID();
 
     try {
       const wybraneZdjecia = zdjecia.slice(0, LIMIT_ZDJECIA);
-      const maZalacznikDoWyslania = zalacznikPdf.startsWith("data:application/pdf");
+      const maNowyPdf = zalacznikPdf.startsWith("data:application/pdf");
+      const zachowanyPdf = !maNowyPdf && /^https?:\/\//i.test(zalacznikPdf) ? zalacznikPdf : "";
+      const maZalacznikDoWyslania = maNowyPdf;
       let adresyZdjec: string[] = [];
-      let adresPdf = "";
+      let adresPdf = zachowanyPdf;
       // Bez internetu (albo przy zerwanym połączeniu) zdjęcia czekają w telefonie, a protokół zapisuje się od razu.
       let plikiOczekuja = false;
 
@@ -609,13 +691,13 @@ export function AddProtocolForm({
             }
             adresPdf = maZalacznikDoWyslania
               ? await zapiszPlikWStorage(klientId, protokolId, "zalacznik.pdf", zalacznikPdf)
-              : "";
+              : zachowanyPdf;
           } catch (error) {
             if (czyBladTrwaly(error)) {
               throw error;
             }
             adresyZdjec = [];
-            adresPdf = "";
+            adresPdf = zachowanyPdf;
             plikiOczekuja = true;
           }
         }
@@ -643,7 +725,7 @@ export function AddProtocolForm({
         grzanie: temperatura,
         maksymalnaTemperaturaZasilania: formularz.maksymalnaTemperaturaZasilania.trim(),
         dataWypelnienia: formularz.dataPrzegladu,
-        czasUtworzenia: Date.now(),
+        czasUtworzenia: protokol?.czasUtworzenia ?? Date.now(),
         numerProtokolu,
         modelKotla: model,
         numerKotla: numer,
@@ -705,8 +787,13 @@ export function AddProtocolForm({
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">Dodaj protokół</h2>
+            <h2 className="text-lg font-semibold text-slate-900">{edycja ? "Edytuj protokół" : "Dodaj protokół"}</h2>
             <p className="mt-1 text-sm text-slate-600">{imieNazwisko}</p>
+            {edycja ? (
+              <p className="mt-1 text-sm text-slate-600">
+                Zapis zastąpi dotychczasową wersję. Potem można ją wysłać przyciskiem „Wyślij na e-mail”.
+              </p>
+            ) : null}
             <p className="mt-1 text-sm font-medium text-slate-800">
               Nr protokołu: {numerProtokolu}
             </p>
@@ -1181,9 +1268,10 @@ export function AddProtocolForm({
         <PodpisNaEkranie
           tytul="Podpis serwisanta"
           opis="Opcjonalnie. Serwisant podpisuje się palcem. Podpis trafi nad kreskę w protokole."
+          podpisPoczatkowy={podpisSerwisanta}
           onChange={setPodpisSerwisanta}
         />
-        <PodpisNaEkranie onChange={setPodpisKlienta} />
+        <PodpisNaEkranie podpisPoczatkowy={podpisKlienta} onChange={setPodpisKlienta} />
 
         <h3 className="mt-6 text-sm font-semibold tracking-wide text-slate-900 uppercase">Zgody</h3>
         <fieldset className="mt-3 space-y-3">
@@ -1248,7 +1336,7 @@ export function AddProtocolForm({
             disabled={zapisuje || przetwarzamZdjecie || zapisanoWAplikacji}
             className="btn btn-primary"
           >
-            {zapisuje ? "Zapisywanie…" : "Zapisz protokół"}
+            {zapisuje ? "Zapisywanie…" : edycja ? "Zapisz zmiany" : "Zapisz protokół"}
           </button>
           <button
             type="button"

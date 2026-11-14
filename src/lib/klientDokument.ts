@@ -135,6 +135,9 @@ export function protokolyZDokumentu(wartosc: unknown): Protokol[] {
         podpisKlienta: obrazPodpisu(raport.podpisKlienta),
         podpisSerwisanta: obrazPodpisu(raport.podpisSerwisanta),
         maZalacznikPdf: tak(raport.maZalacznikPdf),
+        ...(tekst(raport.zalacznikPdf).startsWith("http") || tekst(raport.zalacznikPdf).startsWith("data:application/pdf")
+          ? { zalacznikPdf: tekst(raport.zalacznikPdf) }
+          : {}),
         ...(liczba(raport.czasUtworzenia) !== undefined ? { czasUtworzenia: liczba(raport.czasUtworzenia) } : {}),
         ...(tekst(raport.modelUrzadzenia) ? { modelUrzadzenia: tekst(raport.modelUrzadzenia) } : {}),
         ...(tekst(raport.numerFabryczny) ? { numerFabryczny: tekst(raport.numerFabryczny) } : {}),

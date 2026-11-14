@@ -6,6 +6,8 @@ import SignatureCanvas from "react-signature-canvas";
 type PodpisNaEkranieProps = {
   tytul?: string;
   opis?: string;
+  /** Już zapisany podpis, widoczny przy edycji protokołu. */
+  podpisPoczatkowy?: string;
   onChange: (podpis: string) => void;
 };
 
@@ -80,13 +82,14 @@ function dopasujPlotno(pad: SignatureCanvas) {
 export function PodpisNaEkranie({
   tytul = "Podpis klienta",
   opis = "Opcjonalnie. Podaj telefon klientowi, żeby podpisał się palcem. Podpis trafi nad kreskę w protokole.",
+  podpisPoczatkowy = "",
   onChange,
 }: PodpisNaEkranieProps) {
   const plotno = useRef<SignatureCanvas>(null);
   const ramka = useRef<HTMLDivElement>(null);
   const [otwarty, setOtwarty] = useState(false);
   const [poziomo, setPoziomo] = useState(false);
-  const [podpis, setPodpis] = useState("");
+  const [podpis, setPodpis] = useState(podpisPoczatkowy);
 
   useEffect(() => {
     if (!otwarty) {

@@ -153,6 +153,7 @@ export type Protokol = {
   podpisKlienta?: string;
   podpisSerwisanta?: string;
   maZalacznikPdf?: boolean;
+  zalacznikPdf?: string;
   modelUrzadzenia?: string;
   numerFabryczny?: string;
   rodzajGazu?: string;
