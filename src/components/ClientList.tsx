@@ -134,6 +134,8 @@ export function ClientList({ opisPustej }: { opisPustej?: string }) {
   const [laduje, setLaduje] = useState(true);
   const [szukaj, setSzukaj] = useState("");
   const [sortowanie, setSortowanie] = useState<SortowanieKlientow>("data-desc");
+  const [widok, setWidok] = useState<"karty" | "lista">("karty");
+  const [podgladId, setPodgladId] = useState<string | null>(null);
 
   // Stan edycji klienta
   const [edytowanyId, setEdytowanyId] = useState<string | null>(null);
@@ -617,6 +619,8 @@ export function ClientList({ opisPustej }: { opisPustej?: string }) {
       numeryKotlowKlienta(k).some((numer) => numer.toLowerCase().includes(q))
     );
   });
+  const klienciDoKart =
+    widok === "lista" ? przefiltrowani.filter((klient) => klient.id === podgladId) : przefiltrowani;
 
   return (
     <div className="space-y-6">
@@ -650,10 +654,80 @@ export function ClientList({ opisPustej }: { opisPustej?: string }) {
           Pobierz CSV
         </button>
       </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm font-medium text-slate-700">
+          {szukaj.trim()
+            ? `${przefiltrowani.length} z ${klienci.length} klientów`
+            : `${klienci.length} ${klienci.length === 1 ? "klient" : "klientów"}`}
+        </p>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            aria-pressed={widok === "karty"}
+            onClick={() => setWidok("karty")}
+            className={widok === "karty" ? "btn btn-primary" : "btn btn-outline"}
+          >
+            Karty
+          </button>
+          <button
+            type="button"
+            aria-pressed={widok === "lista"}
+            onClick={() => setWidok("lista")}
+            className={widok === "lista" ? "btn btn-primary" : "btn btn-outline"}
+          >
+            Lista
+          </button>
+        </div>
+      </div>
+
+      {widok === "lista" ? (
+        <div className="max-h-[70vh] overflow-auto rounded-lg border border-slate-200 bg-white">
+          <table className="min-w-full border-separate border-spacing-0 text-left text-sm">
+            <thead className="sticky top-0 z-10 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+              <tr>
+                <th className="border-b border-slate-200 px-3 py-2">Lp.</th>
+                <th className="border-b border-slate-200 px-3 py-2">Klient</th>
+                <th className="border-b border-slate-200 px-3 py-2">Telefon</th>
+                <th className="border-b border-slate-200 px-3 py-2">Adres</th>
+                <th className="border-b border-slate-200 px-3 py-2">Kotły</th>
+                <th className="border-b border-slate-200 px-3 py-2">Ostatni przegląd</th>
+              </tr>
+            </thead>
+            <tbody>
+              {przefiltrowani.map((klient, indeks) => {
+                const nazwa =
+                  `${pobierzImie(klient)} ${pobierzNazwisko(klient)}`.trim() ||
+                  klient.nazwaFirmy ||
+                  "Klient bez nazwy";
+                const otwarty = podgladId === klient.id;
+                return (
+                  <tr
+                    key={klient.id}
+                    onClick={() => setPodgladId(otwarty ? null : klient.id)}
+                    className={`cursor-pointer ${otwarty ? "bg-slate-100" : "hover:bg-slate-50"}`}
+                  >
+                    <td className="border-b border-slate-100 px-3 py-2 tabular-nums text-slate-500">{indeks + 1}</td>
+                    <td className="border-b border-slate-100 px-3 py-2 font-medium text-slate-900">{nazwa}</td>
+                    <td className="border-b border-slate-100 px-3 py-2">{klient.telefon || "—"}</td>
+                    <td className="border-b border-slate-100 px-3 py-2">{klient.adres || "—"}</td>
+                    <td className="border-b border-slate-100 px-3 py-2">
+                      {numeryKotlowKlienta(klient).join(", ") || "—"}
+                    </td>
+                    <td className="border-b border-slate-100 px-3 py-2">{klient.dataOstatniegoPrzegladu || "—"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+      {widok === "lista" && klienciDoKart.length > 0 ? (
+        <p className="text-sm text-slate-500">Poniżej jest karta wybranego klienta. Kolejne kliknięcie wiersza ją zamyka.</p>
+      ) : null}
 
       {/* Lista kafelków */}
       <div className="space-y-6">
-        {przefiltrowani.map((klient) => {
+        {klienciDoKart.map((klient) => {
           const imie = pobierzImie(klient);
           const nazwisko = pobierzNazwisko(klient);
           const protokoly = protokolyKlienta(klient);
