@@ -63,7 +63,6 @@ export const GRUPY_CHECKLISTY = [
       ["historiaUsterek", "Historia usterek"],
       ["testPrzekaznikow", "Test przekaźników"],
       ["testRealizacjiTemp", "Test realizacji temp. CO i CWU"],
-      ["testZabezpieczenTermicznych", "Test zabezpieczeń termicznych"],
       ["przylaczaElektryczne", "Przyłącza elektryczne"],
     ],
   },

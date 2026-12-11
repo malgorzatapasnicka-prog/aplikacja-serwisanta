@@ -509,7 +509,6 @@ const grupyChecklistyWProtokole = [
       ["historiaUsterek", "Historia usterek"],
       ["testPrzekaznikow", "Test przekaźników"],
       ["testRealizacjiTemp", "Test realizacji temp. CO i CWU"],
-      ["testZabezpieczenTermicznych", "Test zabezpieczeń termicznych"],
       ["przylaczaElektryczne", "Przyłącza elektryczne"],
     ],
   },
