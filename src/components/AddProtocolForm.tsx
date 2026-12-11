@@ -164,7 +164,11 @@ function formularzZProtokolu(
       dataPrzegladu: dzis(),
       czynnosci: "przeglad",
       modelKotla: nazwaKotla,
-      numerKotla: numerKotla || (numeryKotlow[0] ?? ""),
+      numerKotla:
+        numerKotla ||
+        (numeryKotlow.map((numer) => numer.trim()).filter(Boolean).length === 1
+          ? (numeryKotlow.map((numer) => numer.trim()).find(Boolean) ?? "")
+          : ""),
       mocNominalna: "",
       sterownik: "",
       zadanaTemperaturaGrzania: "",
@@ -663,6 +667,12 @@ export function AddProtocolForm({
       return;
     }
 
+    if (kotlyKlienta.length > 1 && !formularz.numerKotla.trim()) {
+      setZakladka("protokol");
+      setBlad("Wybierz kocioł. Dla każdego kotła klienta zapisuje się osobny protokół.");
+      return;
+    }
+
     setZapisuje(true);
     const model = formularz.modelKotla.trim();
     const numer = formularz.numerKotla.trim();
@@ -793,6 +803,10 @@ export function AddProtocolForm({
               <p className="mt-1 text-sm text-slate-600">
                 Zapis zastąpi dotychczasową wersję. Potem można ją wysłać przyciskiem „Wyślij na e-mail”.
               </p>
+            ) : kotlyKlienta.length > 1 ? (
+              <p className="mt-1 text-sm text-slate-600">
+                Ten protokół dotyczy jednego kotła. Dla pozostałych kotłów utwórz osobne protokoły.
+              </p>
             ) : null}
             <p className="mt-1 text-sm font-medium text-slate-800">
               Nr protokołu: {numerProtokolu}
@@ -898,6 +912,11 @@ export function AddProtocolForm({
                 ))}
                 <option value={RECZNY_NUMER}>Inny / wpisz ręcznie</option>
               </select>
+            ) : null}
+            {kotlyKlienta.length > 1 ? (
+              <span className="mt-1.5 block text-xs font-normal normal-case text-slate-500">
+                Wybierz numer, którego dotyczy ten protokół.
+              </span>
             ) : null}
             {kotlyKlienta.length === 0 ||
             numerRecznie ||

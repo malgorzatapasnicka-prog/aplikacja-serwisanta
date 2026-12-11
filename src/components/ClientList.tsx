@@ -112,21 +112,26 @@ function dopisekPrzypomnieniaSms(klient: KlientDokument) {
 }
 
 function numeryKotlowKlienta(klient: { numerKotla?: string; numeryKotlow?: unknown }) {
-  if (Array.isArray(klient.numeryKotlow)) {
-    const lista = klient.numeryKotlow
-      .filter((wartosc): wartosc is string => typeof wartosc === "string")
-      .map((wartosc) => wartosc.trim())
-      .slice(0, 5);
-    while (lista.length > 0 && lista[lista.length - 1] === "") {
-      lista.pop();
+  const zrodlo = Array.isArray(klient.numeryKotlow)
+    ? klient.numeryKotlow.filter((wartosc): wartosc is string => typeof wartosc === "string")
+    : [];
+  const numery = zrodlo.some((numer) => numer.trim() !== "") ? zrodlo : [(klient.numerKotla || "").trim()];
+  const unikalne: string[] = [];
+  for (const numer of numery) {
+    const czysty = numer.trim();
+    if (!czysty || unikalne.includes(czysty)) {
+      continue;
     }
-    if (lista.length > 0) {
-      return lista;
+    unikalne.push(czysty);
+    if (unikalne.length === 5) {
+      break;
     }
   }
+  return unikalne;
+}
 
-  const jeden = (klient.numerKotla || "").trim();
-  return jeden ? [jeden] : [];
+function numerZProtokolu(protokol: Protokol) {
+  return (protokol.numerKotla || protokol.numerSeryjny || "").trim();
 }
 
 export function ClientList({ opisPustej }: { opisPustej?: string }) {
@@ -146,6 +151,7 @@ export function ClientList({ opisPustej }: { opisPustej?: string }) {
   // Stan modala protokołu oraz pobierania PDF
   const [protokolKlient, setProtokolKlient] = useState<KlientDokument | null>(null);
   const [protokolDoEdycji, setProtokolDoEdycji] = useState<Protokol | null>(null);
+  const [wybranyNumerKotla, setWybranyNumerKotla] = useState("");
   const [protokolyZPodkolekcji, setProtokolyZPodkolekcji] = useState<Record<string, Protokol[]>>({});
   const [pobieramPdfId, setPobieramPdfId] = useState<string | null>(null);
   const [wysylamEmailId, setWysylamEmailId] = useState<string | null>(null);
@@ -219,6 +225,12 @@ export function ClientList({ opisPustej }: { opisPustej?: string }) {
 
   function protokolyKlienta(klient: KlientDokument) {
     return scalProtokoly(klient.protokoly ?? [], protokolyZPodkolekcji[klient.id] ?? []);
+  }
+
+  function otworzProtokol(klient: KlientDokument, numer = "", protokol: Protokol | null = null) {
+    setProtokolDoEdycji(protokol);
+    setWybranyNumerKotla(numer);
+    setProtokolKlient(klient);
   }
 
   const pobierzImie = (k: KlientDokument) => {
@@ -731,6 +743,7 @@ export function ClientList({ opisPustej }: { opisPustej?: string }) {
           const imie = pobierzImie(klient);
           const nazwisko = pobierzNazwisko(klient);
           const protokoly = protokolyKlienta(klient);
+          const kotly = numeryKotlowKlienta(klient);
           const pelnaNazwa = `${imie} ${nazwisko}`.trim() || "Klient bez nazwy";
           const czyEdytowany = edytowanyId === klient.id;
 
@@ -941,6 +954,64 @@ export function ClientList({ opisPustej }: { opisPustej?: string }) {
             );
           }
 
+          function wierszProtokolu(protokol: Protokol, pokazKociol = false) {
+            const numer = numerZProtokolu(protokol);
+            return (
+              <div key={protokol.id}>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <div>
+                    <strong className="font-medium text-slate-900">{protokol.nazwaRaportu}</strong>
+                    <span className="ml-2 text-slate-500">({protokol.dataWypelnienia})</span>
+                    {pokazKociol && numer ? <span className="ml-2 text-slate-500">Kocioł {numer}</span> : null}
+                    <span className="ml-2 text-sm font-medium text-slate-900">{protokol.czynnosci}</span>
+                  </div>
+                  <div className="ml-auto flex items-center gap-3">
+                    <button
+                      type="button"
+                      disabled={pobieramPdfId === protokol.id}
+                      onClick={() => handlePobierzPdf(klient.id, protokol.id, protokol.nazwaRaportu)}
+                      className="btn btn-outline btn-sm"
+                    >
+                      <FileDown className="h-4 w-4 text-slate-400" aria-hidden />
+                      {pobieramPdfId === protokol.id ? "Generowanie..." : "Pobierz PDF"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => otworzProtokol(klient, numer, protokol)}
+                      className="btn btn-outline btn-sm"
+                    >
+                      <Pencil className="h-4 w-4 text-slate-400" aria-hidden />
+                      Edytuj
+                    </button>
+                    <button
+                      type="button"
+                      disabled={wysylamEmailId === protokol.id}
+                      onClick={() => handleWyslijEmail(klient, protokol.id)}
+                      className="btn btn-outline btn-sm"
+                    >
+                      <Mail className="h-4 w-4 text-slate-400" aria-hidden />
+                      {wysylamEmailId === protokol.id ? "Wysyłanie..." : "Wyślij na e-mail"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleUsunProtokol(klient.id, protokol.id, protokol.nazwaRaportu)}
+                      className="rounded p-1 text-slate-400 hover:bg-slate-50 hover:text-slate-600"
+                      title="Usuń ten raport"
+                    >
+                      <X className="h-4 w-4" aria-hidden />
+                    </button>
+                  </div>
+                </div>
+                <RozliczenieProtokolu protokol={protokol} />
+              </div>
+            );
+          }
+
+          const protokolyInnychKotlow =
+            kotly.length > 1
+              ? protokoly.filter((protokol) => !kotly.includes(numerZProtokolu(protokol)))
+              : [];
+
           return (
             <div
               key={klient.id}
@@ -954,10 +1025,7 @@ export function ClientList({ opisPustej }: { opisPustej?: string }) {
                 <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      setProtokolDoEdycji(null);
-                      setProtokolKlient(klient);
-                    }}
+                    onClick={() => otworzProtokol(klient, kotly.length === 1 ? kotly[0] : "")}
                     className="btn btn-primary"
                   >
                     <ClipboardList className="h-4 w-4" aria-hidden />
@@ -1024,86 +1092,51 @@ export function ClientList({ opisPustej }: { opisPustej?: string }) {
                 />
               </div>
 
-              {/* Lista wystawionych raportów z wizyty / protokołów */}
-              {protokoly.length > 0 && (
+              {kotly.length > 1 ? (
+                <div className="mt-6 space-y-3">
+                  <span className="text-xs font-semibold uppercase text-slate-500">
+                    Protokoły według kotłów ({kotly.length})
+                  </span>
+                  {kotly.map((numer) => {
+                    const dlaKotla = protokoly.filter((protokol) => numerZProtokolu(protokol) === numer);
+                    return (
+                      <div key={`${klient.id}-protokoly-${numer}`} className="rounded-lg border border-slate-200 p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-sm font-semibold text-slate-900">Kocioł {numer}</span>
+                          <button
+                            type="button"
+                            onClick={() => otworzProtokol(klient, numer)}
+                            className="btn btn-primary btn-sm"
+                          >
+                            <ClipboardList className="h-4 w-4" aria-hidden />
+                            Nowy protokół
+                          </button>
+                        </div>
+                        {dlaKotla.length === 0 ? (
+                          <p className="mt-2 text-sm text-slate-500">Brak protokołu dla tego kotła.</p>
+                        ) : (
+                          <div className="mt-3 space-y-4">{dlaKotla.map((protokol) => wierszProtokolu(protokol))}</div>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {protokolyInnychKotlow.length > 0 ? (
+                    <div className="space-y-4">
+                      <span className="text-xs font-semibold uppercase text-slate-500">
+                        Pozostałe protokoły ({protokolyInnychKotlow.length})
+                      </span>
+                      {protokolyInnychKotlow.map((protokol) => wierszProtokolu(protokol, true))}
+                    </div>
+                  ) : null}
+                </div>
+              ) : protokoly.length > 0 ? (
                 <div className="mt-6">
                   <span className="text-xs font-semibold uppercase text-slate-500">
                     Wystawione protokoły ({protokoly.length}):
                   </span>
-                  <div className="mt-4 space-y-4">
-                    {protokoly.map((protokol) => (
-                      <div key={protokol.id}>
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                        <div>
-                          <strong className="font-medium text-slate-900">{protokol.nazwaRaportu}</strong>
-                          <span className="ml-2 text-slate-500">({protokol.dataWypelnienia})</span>
-                          <span className="ml-2 text-sm font-medium text-slate-900">
-                            {protokol.czynnosci}
-                          </span>
-                        </div>
-
-                        <div className="ml-auto flex items-center gap-3">
-                          <button
-                            type="button"
-                            disabled={pobieramPdfId === protokol.id}
-                            onClick={() =>
-                              handlePobierzPdf(
-                                klient.id,
-                                protokol.id,
-                                protokol.nazwaRaportu
-                              )
-                            }
-                            className="btn btn-outline btn-sm"
-                          >
-                            <FileDown className="h-4 w-4 text-slate-400" aria-hidden />
-                            {pobieramPdfId === protokol.id
-                              ? "Generowanie..."
-                              : "Pobierz PDF"}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setProtokolDoEdycji(protokol);
-                              setProtokolKlient(klient);
-                            }}
-                            className="btn btn-outline btn-sm"
-                          >
-                            <Pencil className="h-4 w-4 text-slate-400" aria-hidden />
-                            Edytuj
-                          </button>
-                          <button
-                            type="button"
-                            disabled={wysylamEmailId === protokol.id}
-                            onClick={() =>
-                              handleWyslijEmail(klient, protokol.id)
-                            }
-                            className="btn btn-outline btn-sm"
-                          >
-                            <Mail className="h-4 w-4 text-slate-400" aria-hidden />
-                            {wysylamEmailId === protokol.id ? "Wysyłanie..." : "Wyślij na e-mail"}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleUsunProtokol(
-                                klient.id,
-                                protokol.id,
-                                protokol.nazwaRaportu
-                              )
-                            }
-                            className="rounded p-1 text-slate-400 hover:bg-slate-50 hover:text-slate-600"
-                            title="Usuń ten raport"
-                          >
-                            <X className="h-4 w-4" aria-hidden />
-                          </button>
-                        </div>
-                      </div>
-                      <RozliczenieProtokolu protokol={protokol} />
-                      </div>
-                    ))}
-                  </div>
+                  <div className="mt-4 space-y-4">{protokoly.map((protokol) => wierszProtokolu(protokol))}</div>
                 </div>
-              )}
+              ) : null}
             </div>
           );
         })}
@@ -1122,7 +1155,7 @@ export function ClientList({ opisPustej }: { opisPustej?: string }) {
           imieNazwisko={`${pobierzImie(protokolKlient)} ${pobierzNazwisko(
             protokolKlient
           )}`.trim()}
-          numerKotla={protokolKlient.numerKotla}
+          numerKotla={protokolDoEdycji ? numerZProtokolu(protokolDoEdycji) : wybranyNumerKotla}
           numeryKotlow={numeryKotlowKlienta(protokolKlient)}
           nazwaKotla={protokolKlient.nazwaKotla}
           numeryProtokolow={klienci.flatMap((klient) =>
@@ -1132,6 +1165,7 @@ export function ClientList({ opisPustej }: { opisPustej?: string }) {
           onClose={() => {
             setProtokolKlient(null);
             setProtokolDoEdycji(null);
+            setWybranyNumerKotla("");
           }}
         />
       )}
