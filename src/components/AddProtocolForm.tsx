@@ -1195,6 +1195,17 @@ export function AddProtocolForm({
               />
               Nie dotyczy
             </span>
+            <button
+              type="button"
+              className="mt-1 text-xs font-medium text-slate-600 underline disabled:text-slate-300"
+              disabled={!formularz.dataKolejnegoPrzegladu && !formularz.kolejnyPrzegladNieDotyczy}
+              onClick={() => {
+                zmienPole("dataKolejnegoPrzegladu", "");
+                zmienPole("kolejnyPrzegladNieDotyczy", false);
+              }}
+            >
+              Wyzeruj datę
+            </button>
           </Pole>
         </div>
 
