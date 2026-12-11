@@ -42,6 +42,7 @@ type FormularzProtokolu = {
   czynnosci: CzynnoscProtokolu;
   modelKotla: string;
   numerKotla: string;
+  wybraneKotly: string[];
   mocNominalna: string;
   sterownik: string;
   zadanaTemperaturaGrzania: string;
@@ -138,7 +139,28 @@ function polaRozszerzenia(formularz: FormularzProtokolu) {
   };
 }
 
-const RECZNY_NUMER = "recznie";
+function podzielNumery(tekst: string) {
+  return tekst
+    .split(/[,;\n]/)
+    .map((numer) => numer.trim())
+    .filter(Boolean);
+}
+
+function numeryZFormularza(formularz: FormularzProtokolu) {
+  const numery = [...formularz.wybraneKotly, ...podzielNumery(formularz.numerKotla)]
+    .map((numer) => numer.trim())
+    .filter(Boolean);
+  return numery.filter((numer, indeks) => numery.indexOf(numer) === indeks);
+}
+
+function wyborKotlow(zapisane: string, przypisane: string[]) {
+  const znane = przypisane.map((numer) => numer.trim()).filter(Boolean);
+  const czesci = podzielNumery(zapisane);
+  return {
+    wybrane: czesci.filter((numer) => znane.includes(numer)),
+    reczne: czesci.filter((numer) => !znane.includes(numer)).join(", "),
+  };
+}
 
 function numeryDoWyboru(numery: string[], zapisany: string) {
   return [...new Set([...numery, zapisany].map((numer) => numer.trim()).filter(Boolean))];
@@ -159,16 +181,19 @@ function formularzZProtokolu(
 ): FormularzProtokolu {
   const checklista = pustaChecklista();
   if (!protokol) {
+    const start =
+      numerKotla ||
+      (numeryKotlow.map((numer) => numer.trim()).filter(Boolean).length === 1
+        ? (numeryKotlow.map((numer) => numer.trim()).find(Boolean) ?? "")
+        : "");
+    const wybor = wyborKotlow(start, numeryKotlow);
     return {
       nazwaRaportu: "",
       dataPrzegladu: dzis(),
       czynnosci: "przeglad",
       modelKotla: nazwaKotla,
-      numerKotla:
-        numerKotla ||
-        (numeryKotlow.map((numer) => numer.trim()).filter(Boolean).length === 1
-          ? (numeryKotlow.map((numer) => numer.trim()).find(Boolean) ?? "")
-          : ""),
+      numerKotla: wybor.reczne,
+      wybraneKotly: wybor.wybrane,
       mocNominalna: "",
       sterownik: "",
       zadanaTemperaturaGrzania: "",
@@ -212,12 +237,14 @@ function formularzZProtokolu(
     }
   }
 
+  const wybor = wyborKotlow(protokol.numerKotla || protokol.numerSeryjny || numerKotla, numeryKotlow);
   return {
     nazwaRaportu: protokol.nazwaRaportu,
     dataPrzegladu: protokol.dataWypelnienia || dzis(),
     czynnosci: protokol.czynnosci,
     modelKotla: protokol.modelKotla || protokol.typKotla || nazwaKotla,
-    numerKotla: protokol.numerKotla || protokol.numerSeryjny || numerKotla,
+    numerKotla: wybor.reczne,
+    wybraneKotly: wybor.wybrane,
     mocNominalna: protokol.mocNominalna,
     sterownik: protokol.sterownik,
     zadanaTemperaturaGrzania: protokol.zadanaTemperaturaGrzania || protokol.grzanie,
@@ -502,10 +529,7 @@ export function AddProtocolForm({
   onClose,
 }: AddProtocolFormProps) {
   const edycja = Boolean(protokol?.id);
-  const kotlyKlienta = numeryDoWyboru(numeryKotlow, numerKotla);
-  const [numerRecznie, setNumerRecznie] = useState(
-    () => Boolean(numerKotla.trim()) && !numeryKotlow.map((numer) => numer.trim()).includes(numerKotla.trim()),
-  );
+  const kotlyKlienta = numeryDoWyboru(numeryKotlow, "");
   const [formularz, setFormularz] = useState<FormularzProtokolu>(() =>
     formularzZProtokolu(protokol, nazwaKotla, numerKotla, numeryKotlow),
   );
@@ -558,7 +582,7 @@ export function AddProtocolForm({
         dataPrzegladu: formularz.dataPrzegladu,
         czynnosci: formularz.czynnosci,
         modelKotla: formularz.modelKotla,
-        numerKotla: formularz.numerKotla,
+        numerKotla: numeryZFormularza(formularz).join(", "),
         mocNominalna: formularz.mocNominalna,
         sterownik: formularz.sterownik,
         zadanaTemperaturaGrzania: formularz.zadanaTemperaturaGrzania,
@@ -667,15 +691,16 @@ export function AddProtocolForm({
       return;
     }
 
-    if (kotlyKlienta.length > 1 && !formularz.numerKotla.trim()) {
+    const unikalne = numeryZFormularza(formularz);
+    if (kotlyKlienta.length > 0 && unikalne.length === 0) {
       setZakladka("protokol");
-      setBlad("Wybierz kocioł. Dla każdego kotła klienta zapisuje się osobny protokół.");
+      setBlad("Zaznacz kotły do tego protokołu. Można wybrać jeden, kilka albo wszystkie.");
       return;
     }
 
     setZapisuje(true);
     const model = formularz.modelKotla.trim();
-    const numer = formularz.numerKotla.trim();
+    const numer = unikalne.join(", ");
     const temperatura = formularz.zadanaTemperaturaGrzania.trim();
     const protokolId = protokol?.id ?? crypto.randomUUID();
 
@@ -739,6 +764,7 @@ export function AddProtocolForm({
         numerProtokolu,
         modelKotla: model,
         numerKotla: numer,
+        ...(unikalne.length > 0 ? { numeryKotlow: unikalne } : {}),
         zadanaTemperaturaGrzania: temperatura,
         szczelnoscGazowa: formularz.wynikSzczelnosci === "pozytywny",
         wynikSzczelnosci: formularz.wynikSzczelnosci,
@@ -803,9 +829,9 @@ export function AddProtocolForm({
               <p className="mt-1 text-sm text-slate-600">
                 Zapis zastąpi dotychczasową wersję. Potem można ją wysłać przyciskiem „Wyślij na e-mail”.
               </p>
-            ) : kotlyKlienta.length > 1 ? (
+            ) : kotlyKlienta.length > 0 ? (
               <p className="mt-1 text-sm text-slate-600">
-                Ten protokół dotyczy jednego kotła. Dla pozostałych kotłów utwórz osobne protokoły.
+                Zaznacz kotły, których dotyczy ten protokół. Można wybrać jeden, kilka albo wszystkie.
               </p>
             ) : null}
             <p className="mt-1 text-sm font-medium text-slate-800">
@@ -882,53 +908,52 @@ export function AddProtocolForm({
             <input value={formularz.modelKotla} onChange={(event) => zmienPole("modelKotla", event.target.value)} className={klasaPola} />
           </Pole>
 
-          <Pole etykieta="Numer kotła">
+          <div className="block text-sm font-medium text-slate-700">
+            Kotły w protokole
             {kotlyKlienta.length > 0 ? (
-              <select
-                value={
-                  numerRecznie || (formularz.numerKotla !== "" && !kotlyKlienta.includes(formularz.numerKotla))
-                    ? RECZNY_NUMER
-                    : formularz.numerKotla
-                }
-                onChange={(event) => {
-                  const wybrany = event.target.value;
-                  if (wybrany === RECZNY_NUMER) {
-                    setNumerRecznie(true);
-                    if (kotlyKlienta.includes(formularz.numerKotla)) {
-                      zmienPole("numerKotla", "");
-                    }
-                    return;
-                  }
-                  setNumerRecznie(false);
-                  zmienPole("numerKotla", wybrany);
-                }}
-                className={klasaPola}
-              >
-                <option value="">Wybierz numer kotła...</option>
+              <div className="mt-1.5 space-y-2">
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className="text-xs font-medium text-slate-600 underline"
+                    onClick={() => zmienPole("wybraneKotly", kotlyKlienta)}
+                  >
+                    Zaznacz wszystkie
+                  </button>
+                  <button
+                    type="button"
+                    className="text-xs font-medium text-slate-600 underline"
+                    onClick={() => zmienPole("wybraneKotly", [])}
+                  >
+                    Wyczyść
+                  </button>
+                </div>
                 {kotlyKlienta.map((nr) => (
-                  <option key={nr} value={nr}>
+                  <label key={nr} className="flex min-h-11 items-center gap-2 text-sm font-normal text-slate-800">
+                    <input
+                      type="checkbox"
+                      checked={formularz.wybraneKotly.includes(nr)}
+                      onChange={() =>
+                        zmienPole(
+                          "wybraneKotly",
+                          formularz.wybraneKotly.includes(nr)
+                            ? formularz.wybraneKotly.filter((numer) => numer !== nr)
+                            : [...formularz.wybraneKotly, nr],
+                        )
+                      }
+                    />
                     {nr}
-                  </option>
+                  </label>
                 ))}
-                <option value={RECZNY_NUMER}>Inny / wpisz ręcznie</option>
-              </select>
+              </div>
             ) : null}
-            {kotlyKlienta.length > 1 ? (
-              <span className="mt-1.5 block text-xs font-normal normal-case text-slate-500">
-                Wybierz numer, którego dotyczy ten protokół.
-              </span>
-            ) : null}
-            {kotlyKlienta.length === 0 ||
-            numerRecznie ||
-            (formularz.numerKotla !== "" && !kotlyKlienta.includes(formularz.numerKotla)) ? (
-              <input
-                value={formularz.numerKotla}
-                onChange={(event) => zmienPole("numerKotla", event.target.value)}
-                className={kotlyKlienta.length > 0 ? `${klasaPola} mt-2` : klasaPola}
-                placeholder="Wpisz numer kotła"
-              />
-            ) : null}
-          </Pole>
+            <input
+              value={formularz.numerKotla}
+              onChange={(event) => zmienPole("numerKotla", event.target.value)}
+              className={kotlyKlienta.length > 0 ? `${klasaPola} mt-2` : klasaPola}
+              placeholder={kotlyKlienta.length > 0 ? "Dodatkowy numer, jeśli nie ma go na liście" : "Wpisz numer kotła"}
+            />
+          </div>
 
           <Pole etykieta="Moc nominalna">
             <input

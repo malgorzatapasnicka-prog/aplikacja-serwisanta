@@ -954,7 +954,7 @@ export function ClientList({ opisPustej }: { opisPustej?: string }) {
             );
           }
 
-          function wierszProtokolu(protokol: Protokol, pokazKociol = false) {
+          function wierszProtokolu(protokol: Protokol) {
             const numer = numerZProtokolu(protokol);
             return (
               <div key={protokol.id}>
@@ -962,7 +962,7 @@ export function ClientList({ opisPustej }: { opisPustej?: string }) {
                   <div>
                     <strong className="font-medium text-slate-900">{protokol.nazwaRaportu}</strong>
                     <span className="ml-2 text-slate-500">({protokol.dataWypelnienia})</span>
-                    {pokazKociol && numer ? <span className="ml-2 text-slate-500">Kocioł {numer}</span> : null}
+                    {numer ? <span className="ml-2 text-slate-500">Kotły: {numer}</span> : null}
                     <span className="ml-2 text-sm font-medium text-slate-900">{protokol.czynnosci}</span>
                   </div>
                   <div className="ml-auto flex items-center gap-3">
@@ -1006,11 +1006,6 @@ export function ClientList({ opisPustej }: { opisPustej?: string }) {
               </div>
             );
           }
-
-          const protokolyInnychKotlow =
-            kotly.length > 1
-              ? protokoly.filter((protokol) => !kotly.includes(numerZProtokolu(protokol)))
-              : [];
 
           return (
             <div
@@ -1093,43 +1088,11 @@ export function ClientList({ opisPustej }: { opisPustej?: string }) {
               </div>
 
               {kotly.length > 1 ? (
-                <div className="mt-6 space-y-3">
-                  <span className="text-xs font-semibold uppercase text-slate-500">
-                    Protokoły według kotłów ({kotly.length})
-                  </span>
-                  {kotly.map((numer) => {
-                    const dlaKotla = protokoly.filter((protokol) => numerZProtokolu(protokol) === numer);
-                    return (
-                      <div key={`${klient.id}-protokoly-${numer}`} className="rounded-lg border border-slate-200 p-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-sm font-semibold text-slate-900">Kocioł {numer}</span>
-                          <button
-                            type="button"
-                            onClick={() => otworzProtokol(klient, numer)}
-                            className="btn btn-primary btn-sm"
-                          >
-                            <ClipboardList className="h-4 w-4" aria-hidden />
-                            Nowy protokół
-                          </button>
-                        </div>
-                        {dlaKotla.length === 0 ? (
-                          <p className="mt-2 text-sm text-slate-500">Brak protokołu dla tego kotła.</p>
-                        ) : (
-                          <div className="mt-3 space-y-4">{dlaKotla.map((protokol) => wierszProtokolu(protokol))}</div>
-                        )}
-                      </div>
-                    );
-                  })}
-                  {protokolyInnychKotlow.length > 0 ? (
-                    <div className="space-y-4">
-                      <span className="text-xs font-semibold uppercase text-slate-500">
-                        Pozostałe protokoły ({protokolyInnychKotlow.length})
-                      </span>
-                      {protokolyInnychKotlow.map((protokol) => wierszProtokolu(protokol, true))}
-                    </div>
-                  ) : null}
-                </div>
-              ) : protokoly.length > 0 ? (
+                <p className="mt-6 text-sm text-slate-600">
+                  Ten klient ma {kotly.length} {kotly.length < 5 ? "kotły" : "kotłów"}. W raporcie z wizyty zaznacz, które z nich mają wejść do protokołu.
+                </p>
+              ) : null}
+              {protokoly.length > 0 ? (
                 <div className="mt-6">
                   <span className="text-xs font-semibold uppercase text-slate-500">
                     Wystawione protokoły ({protokoly.length}):

@@ -13,6 +13,19 @@ function tekst(wartosc: unknown) {
   return typeof wartosc === "string" ? wartosc.trim() : "";
 }
 
+function numeryZRaportu(raport: Record<string, unknown>) {
+  if (Array.isArray(raport.numeryKotlow)) {
+    const lista = raport.numeryKotlow
+      .filter((wartosc): wartosc is string => typeof wartosc === "string")
+      .map((numer) => numer.trim())
+      .filter(Boolean);
+    if (lista.length > 0) {
+      return lista.join(", ");
+    }
+  }
+  return tekst(raport.numerKotla);
+}
+
 function tak(wartosc: unknown) {
   return wartosc === true;
 }
@@ -109,7 +122,7 @@ export function protokolyZDokumentu(wartosc: unknown): Protokol[] {
         dataWypelnienia: tekst(raport.dataWypelnienia),
         numerProtokolu: tekst(raport.numerProtokolu),
         modelKotla: tekst(raport.modelKotla),
-        numerKotla: tekst(raport.numerKotla),
+        numerKotla: numeryZRaportu(raport),
         zadanaTemperaturaGrzania: tekst(raport.zadanaTemperaturaGrzania),
         szczelnoscGazowa: tak(raport.szczelnoscGazowa),
         wynikSzczelnosci: wynikKontroli(

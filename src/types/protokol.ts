@@ -131,6 +131,7 @@ export type Protokol = {
   numerProtokolu?: string;
   modelKotla?: string;
   numerKotla?: string;
+  numeryKotlow?: string[];
   zadanaTemperaturaGrzania?: string;
   szczelnoscGazowa?: boolean;
   wynikSzczelnosci?: WynikKontroli;
